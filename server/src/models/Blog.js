@@ -30,6 +30,10 @@ const blogSchema = new mongoose.Schema({
   tags: [{ 
     type: String 
   }],
+  category: {
+    type: String,
+    required: true
+  },
   published: { 
     type: Boolean, 
     default: true 

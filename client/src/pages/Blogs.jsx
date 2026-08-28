@@ -3,45 +3,30 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import PremiumCard from '../components/PremiumCard';
 import { Calendar, User, ArrowRight, Search, Tag } from 'lucide-react';
+import { defaultBlogs } from '../data/defaultBlogs';
 
 const Blogs = () => {
   const [blogs, setBlogs] = useState([]);
   const [search, setSearch] = useState('');
+  const [activeCategory, setActiveCategory] = useState('All');
   const [activeTag, setActiveTag] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const defaultBlogs = [
-    {
-      _id: 'b1',
-      title: 'Demystifying Odometry in Autonomous Robotics Pathing',
-      slug: 'demystifying-odometry-robotics',
-      excerpt: 'How local wheel encoders and track plots enable robots to run centimeter-perfect autonomous lines without relying on GPS.',
-      coverImage: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250" viewBox="0 0 400 250"><rect width="100%" height="100%" fill="%232563EB" opacity="0.04"/><circle cx="200" cy="125" r="50" stroke="%232563EB" stroke-width="2" fill="none" opacity="0.15"/><text x="50%" y="50%" font-family="Sora" font-size="14" fill="%231E293B" font-weight="bold" text-anchor="middle">Odometry Math</text></svg>',
-      author: 'Vikram S. Kanth',
-      tags: ['Robotics', 'Math', 'Autonomous'],
-      createdAt: '2026-07-28T00:00:00.000Z'
-    },
-    {
-      _id: 'b2',
-      title: 'Integrating ESP32 and MQTT for Real-Time Sensor Telemetry',
-      slug: 'integrating-esp32-mqtt-telemetry',
-      excerpt: 'A comprehensive starter roadmap to broadcasting sensor data streams over high-speed message protocols inside custom classrooms.',
-      coverImage: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250" viewBox="0 0 400 250"><rect width="100%" height="100%" fill="%23C9A227" opacity="0.04"/><rect x="120" y="75" width="160" height="100" rx="5" stroke="%23C9A227" stroke-width="2" fill="none" opacity="0.15"/><text x="50%" y="50%" font-family="Sora" font-size="14" fill="%231E293B" font-weight="bold" text-anchor="middle">ESP32 Core</text></svg>',
-      author: 'Aanya Sharma',
-      tags: ['IoT', 'Electronics', 'Coding'],
-      createdAt: '2026-07-20T00:00:00.000Z'
-    },
-    {
-      _id: 'b3',
-      title: 'Computer Vision on the Edge: Deploying OpenCV in FTC Competition',
-      slug: 'computer-vision-opencv-ftc',
-      excerpt: 'A review of lightweight target recognition pipelines running on core Android phones mounted to robots during regional finals.',
-      coverImage: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250" viewBox="0 0 400 250"><rect width="100%" height="100%" fill="%231E293B" opacity="0.04"/><circle cx="200" cy="125" r="60" stroke="%231E293B" stroke-width="1.5" fill="none" opacity="0.1"/><text x="50%" y="50%" font-family="Sora" font-size="14" fill="%231E293B" font-weight="bold" text-anchor="middle">OpenCV Edge</text></svg>',
-      author: 'Rohan Mehta',
-      tags: ['AI', 'Robotics', 'Java'],
-      createdAt: '2026-07-15T00:00:00.000Z'
-    }
-  ];
+  const categoryMap = {
+    'Build Logs': 'Build & Stories',
+    'Young Creator Stories': 'Build & Stories',
+    'How It Works': 'How It Works',
+    'STEM Experiments': 'STEM Experiments',
+    'AI for Beginners': 'AI & Robotics 101',
+    'Robotics 101': 'AI & Robotics 101',
+    'Tech Careers': 'Tech Careers',
+    'Competition Diaries': 'Competition Diaries',
+    'Project Ideas': 'Project Ideas',
+    'Creator Toolkit': 'Project Ideas',
+  };
+
+  const allTags = [...new Set(defaultBlogs.flatMap((blog) => blog.tags))];
+  const allCategories = [...new Set(defaultBlogs.map((blog) => categoryMap[blog.category] || blog.category))];
 
   const fetchBlogs = async () => {
     try {
@@ -49,18 +34,25 @@ const Blogs = () => {
       let url = '/api/blogs';
       const params = {};
       if (search) params.search = search;
-      if (activeTag) params.tag = activeTag;
-      
       const res = await axios.get(url, { params });
       if (res.data && res.data.length > 0) {
         setBlogs(res.data);
       } else {
-        let mockFiltered = defaultBlogs;
+        // Apply category mapping to default blogs
+        const mappedBlogs = defaultBlogs.map(b => ({
+          ...b,
+          category: categoryMap[b.category] || b.category,
+        }));
+        let mockFiltered = mappedBlogs;
         if (search) {
           mockFiltered = mockFiltered.filter(b => 
             b.title.toLowerCase().includes(search.toLowerCase()) || 
             b.excerpt.toLowerCase().includes(search.toLowerCase())
           );
+        }
+
+        if (activeCategory && activeCategory !== 'All') {
+          mockFiltered = mockFiltered.filter(b => b.category === activeCategory);
         }
         if (activeTag) {
           mockFiltered = mockFiltered.filter(b => b.tags.includes(activeTag));
@@ -77,9 +69,7 @@ const Blogs = () => {
 
   useEffect(() => {
     fetchBlogs();
-  }, [search, activeTag]);
-
-  const allTags = Array.from(new Set(blogs.flatMap(b => b.tags || [])));
+  }, [search, activeCategory, activeTag]);
 
   return (
     <div className="relative overflow-x-hidden pt-20">
@@ -92,9 +82,12 @@ const Blogs = () => {
           <h1 className="font-heading font-extrabold text-4xl md:text-6xl text-brand-dark tracking-tight">
             The Curious <span className="text-brand-primary">Journal</span>
           </h1>
-          <p className="text-brand-dark/70 text-sm md:text-base max-w-2xl leading-relaxed">
-            Analytical writings, robotics build logs, circuit diagrams, and pedagogical insights straight from our development floor.
-          </p>
+          <div className="text-brand-dark/70 text-sm md:text-base max-w-2xl leading-relaxed space-y-4">
+            <p>Digital Twin for Robotics: Developed a digital‑twin framework for simulating and monitoring robotic systems, enabling real-time visualization, system analysis, and testing in a virtual environment before deployment.</p>
+            <p>AR‑Based Human–Robot Interaction System: Developed an AR‑enabled system for improved human‑robot interaction using AR markers for localization and landmark identification, object/goal visualization, and intuitive interaction between humans and robots.</p>
+            <p>Edge AI / TinyML Anomaly Detection with Node‑RED: Built an edge‑AI system for real‑time anomaly detection using TinyML on devices such as ESP32/Raspberry Pi, with Node‑RED for data visualization, monitoring, and IoT‑based system integration.</p>
+            <p>Autonomous Robotics Platform: Developed an autonomous mobile robotic platform integrating ROS/ROS 2, SLAM, navigation, computer vision, and sensors to enable mapping, localization, path planning, and autonomous movement in dynamic environments.</p>
+          </div>
 
           <div className="relative mt-8 max-w-md w-full">
             <input
@@ -166,6 +159,38 @@ const Blogs = () => {
           </div>
 
           <div className="lg:col-span-3 flex flex-col gap-8">
+            {/* Category Filter */}
+            <div className="glass-panel p-6 rounded-premium border border-brand-primary/10 shadow-premium mb-6">
+              <h4 className="font-heading font-semibold text-base text-brand-dark mb-4 flex items-center gap-2">
+                <Tag className="w-4 h-4 text-brand-primary" /> Filter Categories
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => setActiveCategory('All')}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold font-heading transition-all ${
+                    activeCategory === 'All' 
+                      ? 'bg-brand-primary text-white' 
+                      : 'bg-brand-primary/5 text-brand-dark/70 hover:bg-brand-primary/10'
+                  }`}
+                >
+                  All
+                </button>
+                {allCategories.map(cat => (
+                  <button
+                    key={cat}
+                    onClick={() => setActiveCategory(cat)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold font-heading transition-all ${
+                      activeCategory === cat 
+                        ? 'bg-brand-primary text-white' 
+                        : 'bg-brand-primary/5 text-brand-dark/70 hover:bg-brand-primary/10'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {/* Tag Filter */}
             <div className="glass-panel p-6 rounded-premium border border-brand-primary/10 shadow-premium">
               <h4 className="font-heading font-semibold text-base text-brand-dark mb-4 flex items-center gap-2">
                 <Tag className="w-4 h-4 text-brand-primary" /> Filter Tags
