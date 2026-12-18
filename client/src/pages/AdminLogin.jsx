@@ -38,8 +38,7 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA] blueprint-grid relative">
-      <div className="absolute inset-0 blueprint-grid-sub pointer-events-none" />
+    <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA] glow-light relative">
       
       <div className="glass-panel p-8 md:p-10 rounded-premium border border-brand-primary/15 shadow-premium max-w-md w-full relative z-10 flex flex-col gap-6">
         <div className="text-center flex flex-col items-center gap-3">

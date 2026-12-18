@@ -262,7 +262,7 @@ export default function Contact() {
         <div className="mx-auto grid max-w-site gap-8 px-5 sm:px-8 lg:grid-cols-12">
           <Reveal className="flex flex-col gap-6 lg:col-span-5 xl:col-span-4">
             <div className="relative overflow-hidden rounded-[1.75rem] bg-brand-navy p-7 text-white shadow-premium">
-              <div className="blueprint-grid-dark pointer-events-none absolute inset-0" />
+              <div className="glow-dark pointer-events-none absolute inset-0" />
               <div className="relative">
                 <h2 className="flex items-center gap-2 font-heading text-2xl font-bold text-white">
                   <Spark className="h-5 w-5 text-brand-gold" /> Innovation Labs HQ

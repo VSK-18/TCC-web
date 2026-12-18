@@ -5,6 +5,7 @@ import EvolutionBlocks from '../components/graphics/EvolutionBlocks';
 import ChipIcon from '../components/ui/ChipIcon';
 import PageHeader from '../components/ui/PageHeader';
 import Reveal from '../components/ui/Reveal';
+import TiltCard from '../components/ui/TiltCard';
 import SectionHeading, { Eyebrow } from '../components/ui/SectionHeading';
 import Spark from '../components/ui/Spark';
 import { storyMilestones, values } from '../data/about';
@@ -12,7 +13,7 @@ import { storyMilestones, values } from '../data/about';
 function FounderBadge() {
   return (
     <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.75rem] bg-brand-navy p-8 text-white shadow-premium-hover">
-      <div className="blueprint-grid-dark pointer-events-none absolute inset-0" />
+      <div className="glow-dark pointer-events-none absolute inset-0" />
       <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 320 400" aria-hidden="true">
         <circle cx="160" cy="170" r="112" fill="none" stroke="#6AA8F0" strokeOpacity="0.25" strokeDasharray="4 8" />
         <circle cx="160" cy="170" r="84" fill="none" stroke="#DFA421" strokeOpacity="0.5" strokeWidth="1.5" />
@@ -124,10 +125,12 @@ export default function About() {
           <SectionHeading id="values-title" eyebrow="Operating Code" title="Our Core Values" intro="The principles that guide how we learn, build, teach and create." />
           <ul className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {values.map((v, i) => (
-              <Reveal as="li" key={v.title} delay={i * 0.07} className="group sheet p-7 transition-shadow duration-300 hover:shadow-premium-hover">
-                <ChipIcon name={v.icon} />
-                <h3 className="mt-6 font-heading text-xl font-bold text-brand-navy">{v.title}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-brand-ink/65">{v.desc}</p>
+              <Reveal as="li" key={v.title} delay={i * 0.07}>
+                <TiltCard className="group sheet h-full p-7 transition-shadow duration-300 hover:shadow-premium-hover">
+                  <ChipIcon name={v.icon} />
+                  <h3 className="mt-6 font-heading text-xl font-bold text-brand-navy">{v.title}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-brand-ink/65">{v.desc}</p>
+                </TiltCard>
               </Reveal>
             ))}
           </ul>

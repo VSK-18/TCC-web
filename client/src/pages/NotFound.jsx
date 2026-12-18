@@ -6,7 +6,7 @@ import CurioIllustration from '../components/graphics/CurioIllustration';
 export default function NotFound() {
   return (
     <section className="relative overflow-hidden pb-24 pt-32 md:pt-40">
-      <div className="blueprint-grid fade-edges pointer-events-none absolute inset-0" />
+      <div className="glow-light pointer-events-none absolute inset-0" />
       <div className="relative mx-auto flex max-w-xl flex-col items-center px-5 text-center">
         <motion.div
           initial={{ rotate: -6, y: 10, opacity: 0 }}

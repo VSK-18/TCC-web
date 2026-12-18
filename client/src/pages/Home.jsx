@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CalendarDays, MapPin, Rocket } from 'lucide-react';
-import CurioStage from '../components/graphics/CurioStage';
+import ArmStage from '../components/graphics/ArmStage';
+import { useIntroPhase } from '../components/intro/introState';
+import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import GearTrain from '../components/graphics/GearTrain';
 import SensorDemo from '../components/graphics/SensorDemo';
 import CompetitionTrack from '../components/graphics/CompetitionTrack';
@@ -13,6 +15,8 @@ import ChipIcon from '../components/ui/ChipIcon';
 import Reveal from '../components/ui/Reveal';
 import SectionHeading, { Eyebrow } from '../components/ui/SectionHeading';
 import Spark from '../components/ui/Spark';
+import Marquee from '../components/ui/Marquee';
+import TiltCard from '../components/ui/TiltCard';
 import { scrollToTarget } from '../hooks/lenis';
 import {
   competitions,
@@ -27,23 +31,70 @@ import {
 
 const subjects = ['Robotics', 'AI', 'Electronics', 'Coding', 'CAD', 'Design'];
 
+const heroWords = ['Future.', 'Robots.', 'Circuits.', 'Code.'];
+
+// The headline's last word cycles through what students build, settling on "Future." for screen readers.
+function RotatingWord({ run }) {
+  const reduced = usePrefersReducedMotion();
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!run || reduced) return undefined;
+    const id = window.setInterval(() => setI((n) => (n + 1) % heroWords.length), 2600);
+    return () => window.clearInterval(id);
+  }, [run, reduced]);
+  return (
+    <span className="relative inline-block text-brand-primary">
+      <span className="sr-only">Future.</span>
+      <span aria-hidden="true" className="relative inline-grid">
+        {/* Holds the line at the widest word, so nothing below jumps. */}
+        <span className="invisible col-start-1 row-start-1">Circuits.</span>
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={heroWords[i]}
+            className="col-start-1 row-start-1"
+            initial={{ y: '0.55em', opacity: 0, filter: 'blur(6px)' }}
+            animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
+            exit={{ y: '-0.55em', opacity: 0, filter: 'blur(6px)' }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {heroWords[i]}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+      <svg className="absolute -bottom-2 left-0 h-4 w-full sm:-bottom-3" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
+        <motion.path
+          d="M4 14 C 80 4, 200 4, 296 12"
+          fill="none"
+          stroke="#DFA421"
+          strokeWidth="6"
+          strokeLinecap="round"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: run ? 1 : 0 }}
+          transition={{ duration: 0.9, delay: 0.7, ease: 'easeOut' }}
+        />
+      </svg>
+    </span>
+  );
+}
+
 function Hero() {
+  // While the intro film plays, the hero waits behind it, then rises in as it fades.
+  const ready = useIntroPhase() !== 'playing';
   const goToPrograms = (e) => {
     e.preventDefault();
     scrollToTarget(document.getElementById('programs'));
   };
   const rise = (delay) => ({
     initial: { opacity: 0, y: 28 },
-    animate: { opacity: 1, y: 0 },
+    animate: ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 },
     transition: { duration: 0.85, delay, ease: [0.22, 1, 0.36, 1] },
   });
 
   return (
     <section className="relative overflow-hidden pt-28 lg:pt-32" aria-labelledby="hero-title">
-      <div className="blueprint-grid fade-edges pointer-events-none absolute inset-0" />
-      <div className="blueprint-grid-sub fade-edges pointer-events-none absolute inset-0" />
+      <div className="glow-light pointer-events-none absolute inset-0" />
       <div className="relative mx-auto grid max-w-site items-center gap-8 px-5 pb-16 sm:px-8 lg:grid-cols-12 lg:pb-20">
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-5">
           <motion.div {...rise(0)}>
             <span className="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 bg-white/70 px-4 py-1.5 font-heading text-xs font-semibold uppercase tracking-wider text-brand-primary backdrop-blur">
               <Rocket className="h-3.5 w-3.5" aria-hidden="true" /> Premium STEM Ecosystem
@@ -52,24 +103,9 @@ function Hero() {
           <motion.h1
             id="hero-title"
             {...rise(0.08)}
-            className="mt-6 font-heading text-[3.4rem] font-extrabold leading-[0.95] tracking-tight text-brand-navy sm:text-7xl xl:text-[5.6rem]"
+            className="mt-6 font-heading text-[3.4rem] font-extrabold leading-[0.95] tracking-tight text-brand-navy sm:text-7xl xl:text-[5.4rem]"
           >
-            Build the{' '}
-            <span className="relative inline-block text-brand-primary">
-              Future.
-              <svg className="absolute -bottom-2 left-0 h-4 w-full sm:-bottom-3" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
-                <motion.path
-                  d="M4 14 C 80 4, 200 4, 296 12"
-                  fill="none"
-                  stroke="#DFA421"
-                  strokeWidth="6"
-                  strokeLinecap="round"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.9, delay: 0.7, ease: 'easeOut' }}
-                />
-              </svg>
-            </span>
+            Build the <RotatingWord run={ready} />
           </motion.h1>
           <motion.p {...rise(0.16)} className="mt-8 max-w-xl text-lg leading-relaxed text-brand-ink/70 md:text-xl">
             At The Curious Creators, every challenge begins with curiosity, every idea becomes a creation, and every
@@ -93,15 +129,31 @@ function Hero() {
           </motion.ul>
         </div>
         <motion.div
-          className="lg:col-span-6"
+          className="lg:col-span-7"
           initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
+          animate={ready ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 }}
           transition={{ duration: 1, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
         >
-          <CurioStage />
+          <ArmStage hold={!ready} />
         </motion.div>
       </div>
     </section>
+  );
+}
+
+// A navy band of everything students get their hands on, drifting past under the hero.
+function LabBand() {
+  const items = [...programs.map((p) => p.title), ...competitions.map((c) => c.title)];
+  return (
+    <div className="relative overflow-hidden py-6">
+      <div className="-mx-4 -rotate-[1.2deg] bg-brand-navy py-4 shadow-premium">
+        <Marquee
+          items={items}
+          label="Our labs and the competitions we train for"
+          className="font-heading text-lg font-bold tracking-tight text-white md:text-2xl"
+        />
+      </div>
+    </div>
   );
 }
 
@@ -141,10 +193,12 @@ function WhyUs() {
         />
         <ul className="mt-16 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {whyChooseUs.map((card, i) => (
-            <Reveal as="li" key={card.title} delay={(i % 3) * 0.08} className="group sheet relative p-7 transition-shadow duration-300 hover:shadow-premium-hover">
-              <ChipIcon name={card.icon} tone={card.icon === 'Sparkles' ? 'gold' : 'blue'} />
-              <h3 className="mt-6 font-heading text-xl font-bold text-brand-navy">{card.title}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-brand-ink/65">{card.desc}</p>
+            <Reveal as="li" key={card.title} delay={(i % 3) * 0.08}>
+              <TiltCard className="group sheet h-full p-7 transition-shadow duration-300 hover:shadow-premium-hover">
+                <ChipIcon name={card.icon} tone={card.icon === 'Sparkles' ? 'gold' : 'blue'} />
+                <h3 className="mt-6 font-heading text-xl font-bold text-brand-navy">{card.title}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-brand-ink/65">{card.desc}</p>
+              </TiltCard>
             </Reveal>
           ))}
         </ul>
@@ -156,20 +210,20 @@ function WhyUs() {
 function SensorSection() {
   return (
     <section className="relative overflow-hidden bg-brand-beige/45 py-24 md:py-32" aria-labelledby="sensor-title">
-      <div className="blueprint-grid pointer-events-none absolute inset-0 opacity-60" />
       <div className="relative mx-auto max-w-site px-5 sm:px-8">
         <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
           <SectionHeading
             id="sensor-title"
             align="left"
             eyebrow="FIG. 02 · Sense → Think → Act"
-            title="See how a robot thinks"
+            title="How a robot thinks: the control loop"
             className="lg:col-span-7"
           />
           <Reveal className="text-lg leading-relaxed text-brand-ink/70 lg:col-span-5" delay={0.1}>
-            Every robot runs the same loop: sense, think, act. This rover reads its ultrasonic sensor, compares the
-            distance with a stop value and decides what to do, many times a second. Move the box or change the stop
-            distance and watch the code decide.
+            Every autonomous robot runs one loop: sense, think, act. This rover times ultrasonic echoes to measure the
+            gap to a box, and a controller turns that gap into motor power twenty times a second. Compare if / else with
+            P and PD control, tune the gains, add sensor noise and a filter, and read the result on the scope, the same
+            way engineers tune real robots.
           </Reveal>
         </div>
         <Reveal className="mt-12" delay={0.1}>
@@ -225,20 +279,21 @@ function Programs() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.94 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="group sheet flex flex-col p-7 transition-shadow duration-300 hover:shadow-premium-hover"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <ChipIcon name={p.icon} size="sm" />
-                  <span className="mono-label rounded-full bg-brand-primary/[0.07] px-2.5 py-1 text-brand-primary">{p.category}</span>
-                </div>
-                <h3 className="mt-6 font-heading text-xl font-bold text-brand-navy">{p.title}</h3>
-                <p className="mt-2 flex-1 text-[15px] leading-relaxed text-brand-ink/65">{p.desc}</p>
-                <Link
-                  to={`/contact?form=register&program=${encodeURIComponent(p.title)}`}
-                  className="mt-6 inline-flex items-center gap-1.5 font-heading text-sm font-semibold text-brand-primary transition-colors hover:text-brand-gold-deep"
-                >
-                  Register Interest <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-                </Link>
+                <TiltCard className="group sheet flex h-full flex-col p-7 transition-shadow duration-300 hover:shadow-premium-hover">
+                  <div className="flex items-start justify-between gap-4">
+                    <ChipIcon name={p.icon} size="sm" />
+                    <span className="mono-label rounded-full bg-brand-primary/[0.07] px-2.5 py-1 text-brand-primary">{p.category}</span>
+                  </div>
+                  <h3 className="mt-6 font-heading text-xl font-bold text-brand-navy">{p.title}</h3>
+                  <p className="mt-2 flex-1 text-[15px] leading-relaxed text-brand-ink/65">{p.desc}</p>
+                  <Link
+                    to={`/contact?form=register&program=${encodeURIComponent(p.title)}`}
+                    className="mt-6 inline-flex items-center gap-1.5 font-heading text-sm font-semibold text-brand-primary transition-colors hover:text-brand-gold-deep"
+                  >
+                    Register Interest <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                  </Link>
+                </TiltCard>
               </motion.li>
             ))}
           </AnimatePresence>
@@ -373,7 +428,7 @@ function ClosingCta() {
   return (
     <section className="px-5 pb-24 sm:px-8 md:pb-32">
       <Reveal className="relative mx-auto max-w-site overflow-hidden rounded-[2rem] bg-brand-navy px-6 py-16 text-center text-white sm:px-12 md:py-20">
-        <div className="blueprint-grid-dark pointer-events-none absolute inset-0" />
+        <div className="glow-dark pointer-events-none absolute inset-0" />
         <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(255,201,77,0.35),transparent_65%)]" />
         <div className="relative">
           <Spark className="mx-auto h-9 w-9 text-brand-gold motion-safe:animate-[spin_12s_linear_infinite]" />
@@ -401,6 +456,7 @@ export default function Home() {
   return (
     <div className="overflow-x-clip">
       <Hero />
+      <LabBand />
       <Philosophy />
       <WhyUs />
       <SensorSection />

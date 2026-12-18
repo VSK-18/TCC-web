@@ -5,6 +5,7 @@ import SeasonGantt from '../components/graphics/SeasonGantt';
 import ChipIcon from '../components/ui/ChipIcon';
 import PageHeader from '../components/ui/PageHeader';
 import Reveal from '../components/ui/Reveal';
+import TiltCard from '../components/ui/TiltCard';
 import SectionHeading, { Eyebrow } from '../components/ui/SectionHeading';
 import { ftcMilestones, ftcPillars, seasonMonths, whyEnroll } from '../data/ftc';
 
@@ -45,7 +46,7 @@ export default function FTC() {
             </p>
           </Reveal>
           <Reveal delay={0.1} className="relative overflow-hidden rounded-[1.75rem] bg-brand-navy p-8 text-white shadow-premium-hover md:p-10">
-            <div className="blueprint-grid-dark pointer-events-none absolute inset-0" />
+            <div className="glow-dark pointer-events-none absolute inset-0" />
             <div className="relative">
               <h3 className="font-heading text-2xl font-bold text-white">Why Enroll through us?</h3>
               <ul className="mt-6 flex flex-col gap-5">
@@ -68,10 +69,12 @@ export default function FTC() {
           <SectionHeading id="pillars-title" eyebrow="Core Skills" title="Pillars of FTC" intro="An FTC season is far more than building a robot. These are the eight skills a team grows together." />
           <ul className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {ftcPillars.map((p, i) => (
-              <Reveal as="li" key={p.title} delay={(i % 4) * 0.06} className="group sheet p-6 transition-shadow duration-300 hover:shadow-premium-hover">
-                <ChipIcon name={p.icon} size="sm" tone={p.icon === 'Award' ? 'gold' : 'blue'} />
-                <h3 className="mt-5 font-heading text-lg font-bold text-brand-navy">{p.title}</h3>
-                <p className="mt-2 text-[14.5px] leading-relaxed text-brand-ink/65">{p.desc}</p>
+              <Reveal as="li" key={p.title} delay={(i % 4) * 0.06}>
+                <TiltCard className="group sheet h-full p-6 transition-shadow duration-300 hover:shadow-premium-hover">
+                  <ChipIcon name={p.icon} size="sm" tone={p.icon === 'Award' ? 'gold' : 'blue'} />
+                  <h3 className="mt-5 font-heading text-lg font-bold text-brand-navy">{p.title}</h3>
+                  <p className="mt-2 text-[14.5px] leading-relaxed text-brand-ink/65">{p.desc}</p>
+                </TiltCard>
               </Reveal>
             ))}
           </ul>
@@ -89,7 +92,7 @@ export default function FTC() {
 
       <section className="px-5 pb-24 sm:px-8 md:pb-32">
         <Reveal className="relative mx-auto max-w-site overflow-hidden rounded-[2rem] bg-brand-navy px-6 py-16 text-center text-white sm:px-12 md:py-20">
-          <div className="blueprint-grid-dark pointer-events-none absolute inset-0" />
+          <div className="glow-dark pointer-events-none absolute inset-0" />
           <div className="pointer-events-none absolute -left-24 top-1/2 h-80 w-80 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(26,91,196,0.55),transparent_65%)]" />
           <div className="relative mx-auto max-w-2xl">
             <span className="mono-label text-brand-secondary">Register for Season 2026-27</span>
