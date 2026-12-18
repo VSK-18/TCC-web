@@ -12,7 +12,7 @@ const rise = (delay) => ({
 export default function PageHeader({ eyebrow, title, highlight, intro, children, aside, compact = false }) {
   return (
     <section className="relative overflow-hidden border-b border-brand-navy/[0.06] pt-28 md:pt-36">
-      <div className="blueprint-grid fade-edges pointer-events-none absolute inset-0" />
+      <div className="glow-light pointer-events-none absolute inset-0" />
       <div className={`relative mx-auto grid max-w-site items-center gap-10 px-5 sm:px-8 ${aside ? 'lg:grid-cols-12' : ''} ${compact ? 'pb-14 md:pb-16' : 'pb-16 md:pb-24'}`}>
         <div className={aside ? 'lg:col-span-7' : 'mx-auto max-w-3xl text-center'}>
           <motion.div {...rise(0)}>

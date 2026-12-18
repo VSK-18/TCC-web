@@ -9,7 +9,7 @@ export default function Footer() {
   const year = new Date().getFullYear();
   return (
     <footer className="relative overflow-hidden bg-brand-navy text-white">
-      <div className="blueprint-grid-dark pointer-events-none absolute inset-0 opacity-60" />
+      <div className="glow-dark pointer-events-none absolute inset-0 opacity-70" />
       <svg className="pointer-events-none absolute inset-x-0 top-0 h-10 w-full text-brand-gold/40" preserveAspectRatio="none" viewBox="0 0 1200 40" aria-hidden="true">
         <path d="M0 8 H380 L404 32 H760 L784 8 H1200" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <circle cx="404" cy="32" r="3.5" fill="currentColor" />

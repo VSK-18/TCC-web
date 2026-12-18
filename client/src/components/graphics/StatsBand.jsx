@@ -7,7 +7,7 @@ const WAVE = 'M0 60 C 40 60 40 20 80 20 S 120 100 160 100 S 200 20 240 20 S 280 
 export default function StatsBand({ stats }) {
   return (
     <section className="relative overflow-hidden bg-brand-navy py-20 text-white md:py-24" aria-labelledby="stats-title">
-      <div className="blueprint-grid-dark pointer-events-none absolute inset-0" />
+      <div className="glow-dark pointer-events-none absolute inset-0" />
       <svg
         className="pointer-events-none absolute inset-x-0 top-1/2 h-40 w-[200%] -translate-y-1/2 text-brand-secondary/20 motion-safe:animate-[scope_9s_linear_infinite]"
         viewBox="0 0 1600 120"
