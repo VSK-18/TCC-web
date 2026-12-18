@@ -1,64 +1,66 @@
-import { lazy, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
 import SceneMount from '../three/SceneMount';
-import { hasWebGL } from '../../hooks/useWebGL';
 import { useFinePointer, usePrefersReducedMotion } from '../../hooks/useMediaQuery';
+import { useNearViewport } from '../../hooks/useNearViewport';
+import { BOX_MAX, BOX_MIN, CONTROLLERS, HISTORY, SENSOR_HZ, TRACK, createSim, drawScope, stepSim } from './roverSim';
 
 const SensorScene = lazy(() => import('../three/SensorScene'));
 
-const ARENA = 200;
-const PARKED_FRONT = 60; // where the parked rover's sensor sits (cm)
-const OBSTACLE_MIN = 80;
-const OBSTACLE_MAX = 190;
+const signed = (v, digits) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(digits)}`;
 
-// Flat drawing of the same arena, for browsers without WebGL.
-function ArenaSketch({ obstacle, threshold }) {
-  const s = 4; // px per cm
-  const close = obstacle - PARKED_FRONT < threshold;
+// Flat drawing of the arena, for browsers without WebGL.
+function ArenaSketch() {
   return (
-    <svg viewBox={`-10 -10 ${ARENA * s + 20} ${70 * s + 20}`} className="h-full w-full" aria-hidden="true">
-      <rect x="0" y="0" width={ARENA * s} height={70 * s} fill="#fff" stroke="#012974" strokeOpacity="0.5" strokeWidth="3" />
-      {Array.from({ length: 21 }, (_, i) => (
-        <line key={i} x1={i * 10 * s} y1="0" x2={i * 10 * s} y2={70 * s} stroke="#1A5BC4" strokeOpacity={i % 5 ? 0.12 : 0.35} />
-      ))}
-      <rect x="0" y="0" width={threshold * s} height={70 * s} fill="#DFA421" opacity="0.15" />
-      <rect x={(obstacle - threshold) * s} y="0" width={threshold * s} height={70 * s} fill="#DFA421" opacity="0.15" />
-      <polygon
-        points={`${PARKED_FRONT * s},${35 * s} ${obstacle * s},${35 * s - (obstacle - PARKED_FRONT) * s * 0.27} ${obstacle * s},${35 * s + (obstacle - PARKED_FRONT) * s * 0.27}`}
-        fill={close ? '#DFA421' : '#2A7BDB'}
-        opacity="0.25"
-      />
-      <rect x={30 * s} y={24 * s} width={30 * s} height={22 * s} rx="10" fill="#012974" />
-      <rect x={58 * s} y={29 * s} width={3 * s} height={12 * s} fill="#1A5BC4" />
-      <rect x={obstacle * s} y={12 * s} width={20 * s} height={46 * s} fill="#DFA421" stroke="#012974" strokeWidth="2" />
+    <svg viewBox="0 0 400 120" className="h-full w-full p-6" aria-hidden="true">
+      <rect x="0" y="80" width="400" height="10" rx="3" fill="#e4e7ec" />
+      <rect x="70" y="52" width="48" height="24" rx="4" fill="#1d4396" />
+      <circle cx="80" cy="80" r="7" fill="#22262e" />
+      <circle cx="108" cy="80" r="7" fill="#22262e" />
+      <rect x="118" y="56" width="4" height="12" fill="#1f57b8" />
+      <path d="M126 62 q10 -14 0 -28 M134 64 q14 -18 0 -36" fill="none" stroke="#2A7BDB" strokeWidth="2" opacity="0.5" />
+      <rect x="250" y="20" width="60" height="60" fill="#c99a63" />
+      <line x1="220" y1="20" x2="220" y2="90" stroke="#DFA421" strokeWidth="2" strokeDasharray="4 3" />
     </svg>
   );
 }
 
-function CodeLine({ n, active, children }) {
+function Segmented({ value, onChange }) {
   return (
-    <div
-      className={`relative flex gap-4 rounded-md px-3 py-[3px] transition-colors duration-200 ${
-        active ? 'bg-brand-gold/20 text-white' : 'text-white/70'
-      }`}
-    >
-      {active && <motion.span layoutId="code-active" className="absolute inset-y-0 left-0 w-[3px] rounded bg-brand-gold" />}
-      <span className="w-4 select-none text-right text-white/30">{n}</span>
-      <span className="whitespace-pre">{children}</span>
+    <div role="radiogroup" aria-label="Controller" className="inline-flex flex-wrap gap-1 rounded-full bg-brand-paper p-1 ring-1 ring-brand-navy/10">
+      {Object.entries(CONTROLLERS).map(([id, c]) => {
+        const on = id === value;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(id)}
+            className={`relative min-h-[36px] rounded-full px-3.5 font-heading text-[13px] font-semibold transition-colors ${
+              on ? 'text-white' : 'text-brand-navy/65 hover:text-brand-navy'
+            }`}
+          >
+            {on && <motion.span layoutId="controller" className="absolute inset-0 rounded-full bg-brand-navy" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+            <span className="relative">{c.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-function Slider({ id, label, hint, value, min, max, onChange, unit = 'cm' }) {
+function Slider({ id, label, hint, value, min, max, step = 1, onChange, format, disabled = false }) {
   const fill = `${((value - min) / (max - min)) * 100}%`;
   return (
-    <div>
+    <div className={disabled ? 'opacity-45' : undefined}>
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="font-heading text-sm font-semibold text-brand-navy">
           {label}
         </label>
         <output htmlFor={id} className="font-mono text-sm font-semibold tabular-nums text-brand-primary">
-          {value} {unit}
+          {format(value)}
         </output>
       </div>
       <input
@@ -66,132 +68,398 @@ function Slider({ id, label, hint, value, min, max, onChange, unit = 'cm' }) {
         type="range"
         min={min}
         max={max}
+        step={step}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="range mt-2"
+        className="range mt-1.5 disabled:cursor-not-allowed"
         style={{ '--fill': fill }}
         aria-describedby={`${id}-hint`}
       />
-      <p id={`${id}-hint`} className="mt-1 text-[13px] text-brand-ink/55">
+      <p id={`${id}-hint`} className="mt-0.5 text-[12.5px] leading-snug text-brand-ink/55">
         {hint}
       </p>
     </div>
   );
 }
 
+function Toggle({ label, checked, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="group inline-flex min-h-[40px] items-center gap-2.5 rounded-full bg-white px-3 font-heading text-[13px] font-semibold text-brand-navy ring-1 ring-brand-navy/10 transition hover:ring-brand-navy/25"
+    >
+      <span className={`relative h-5 w-9 rounded-full transition-colors ${checked ? 'bg-brand-primary' : 'bg-brand-navy/15'}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+      </span>
+      {label}
+    </button>
+  );
+}
+
+// A line of the sketch. `lineRef` lets the loop light the branch that ran.
+function Ln({ children, lineRef }) {
+  return (
+    <div
+      ref={lineRef}
+      data-on="false"
+      className="relative flex gap-3 rounded-md px-2.5 py-[2px] text-white/75 transition-colors duration-150 [counter-increment:line] data-[on=true]:bg-brand-gold/20 data-[on=true]:text-white"
+    >
+      <span className="w-4 shrink-0 select-none text-right text-white/25 before:content-[counter(line)]" aria-hidden="true" />
+      <span className="whitespace-pre">{children}</span>
+    </div>
+  );
+}
+
+// A number the loop keeps up to date, a few times a second.
+function LiveVal({ name, liveRef, className = 'text-brand-gold' }) {
+  return (
+    <span
+      ref={(el) => {
+        liveRef.current[name] = el;
+      }}
+      className={className}
+    />
+  );
+}
+
+const K = ({ children }) => <span className="text-brand-secondary">{children}</span>;
+const Cm = ({ children }) => <span className="text-white/35">{children}</span>;
+
+function Code({ mode, target, kp, kd, filter, liveRef, linesRef }) {
+  const num = (v) => <span className="rounded bg-brand-gold/20 px-1 text-brand-gold">{v}</span>;
+  return (
+    <div className="overflow-x-auto font-mono text-[11px] leading-[1.5rem] [counter-reset:line]">
+      <Ln>
+        <K>const float</K> TARGET = {num(target)}; <Cm>{'// cm'}</Cm>
+      </Ln>
+      {mode === 'bang' ? (
+        <Ln>
+          <K>const float</K> POWER = 0.6;
+        </Ln>
+      ) : (
+        <Ln>
+          <K>const float</K> KP = {num(kp.toFixed(3))}{mode === 'pd' ? <>, KD = {num(kd.toFixed(3))}</> : null};
+        </Ln>
+      )}
+      <Ln> </Ln>
+      <Ln>
+        <K>void</K> loop() {'{'} <Cm>{`// ${SENSOR_HZ}× a second`}</Cm>
+      </Ln>
+      <Ln>
+        {'  '}
+        <K>float</K> d = {filter ? 'smooth(readCm())' : 'readCm()'}; <Cm>{'// '}</Cm>
+        <LiveVal name="d" liveRef={liveRef} />
+      </Ln>
+      <Ln>
+        {'  '}
+        <K>float</K> error = d - TARGET; <Cm>{'// '}</Cm>
+        <LiveVal name="err" liveRef={liveRef} />
+      </Ln>
+      {mode === 'bang' && (
+        <>
+          <Ln
+            lineRef={(el) => {
+              linesRef.current.fwd = el;
+            }}
+          >
+            {'  '}
+            <K>if</K> (error {'>'} 0) drive(+POWER); <Cm>{'// close in'}</Cm>
+          </Ln>
+          <Ln
+            lineRef={(el) => {
+              linesRef.current.back = el;
+            }}
+          >
+            {'  '}
+            <K>else</K>{'           '}drive(-POWER); <Cm>{'// back off'}</Cm>
+          </Ln>
+        </>
+      )}
+      {mode === 'p' && (
+        <>
+          <Ln>
+            {'  '}
+            <K>float</K> power = KP * error; <Cm>{'// '}</Cm>
+            <LiveVal name="pow" liveRef={liveRef} />
+          </Ln>
+          <Ln>{'  '}drive(constrain(power, -1, 1));</Ln>
+        </>
+      )}
+      {mode === 'pd' && (
+        <>
+          <Ln>
+            {'  '}
+            <K>float</K> rate = (error - last) / DT; <Cm>{'// '}</Cm>
+            <LiveVal name="rate" liveRef={liveRef} />
+          </Ln>
+          <Ln>
+            {'  '}
+            <K>float</K> power = KP*error + KD*rate; <Cm>{'//'}</Cm>
+            <LiveVal name="pow" liveRef={liveRef} />
+          </Ln>
+          <Ln>{'  '}last = error;</Ln>
+          <Ln>{'  '}drive(constrain(power, -1, 1));</Ln>
+        </>
+      )}
+      <Ln>{'}'}</Ln>
+      <Ln> </Ln>
+      <Ln>
+        <K>float</K> readCm() {'{'}
+      </Ln>
+      <Ln>
+        {'  '}pulse(TRIG, 10); <Cm>{'// 10 µs chirp'}</Cm>
+      </Ln>
+      <Ln>
+        {'  '}
+        <K>long</K> us = pulseIn(ECHO, HIGH); <Cm>{'// '}</Cm>
+        <LiveVal name="echo" liveRef={liveRef} />
+      </Ln>
+      <Ln>
+        {'  '}
+        <K>return</K> us * 0.0343 / 2; <Cm>{'// there and back'}</Cm>
+      </Ln>
+      <Ln>{'}'}</Ln>
+    </div>
+  );
+}
+
+// The control-loop lab: a rover holds its distance from a box, with three
+// controllers to compare, gains to tune, and a scope to read the result.
 export default function SensorDemo() {
-  const [obstacle, setObstacle] = useState(160);
-  const [threshold, setThreshold] = useState(25);
-  const [liveMode, setLiveMode] = useState('drive');
-  const readout = useRef(null);
   const reduced = usePrefersReducedMotion();
   const fine = useFinePointer();
-  const live = !reduced && typeof window !== 'undefined' && hasWebGL();
+  const [mode, setMode] = useState('pd');
+  const [target, setTarget] = useState(30);
+  const [kp, setKp] = useState(0.05);
+  const [kd, setKd] = useState(0.012);
+  const [noise, setNoise] = useState(true);
+  const [filter, setFilter] = useState(true);
+  const [moving, setMoving] = useState(true);
+  const [boxBase, setBoxBase] = useState(140);
+  const [running, setRunning] = useState(!reduced);
 
-  const parkedDistance = obstacle - PARKED_FRONT;
-  const mode = live ? liveMode : parkedDistance < threshold ? 'turn' : 'drive';
-  const turning = mode === 'turn';
+  const root = useRef(null);
+  const { visible } = useNearViewport(root, '0px');
+  const simRef = useRef(null);
+  if (simRef.current === null) simRef.current = createSim();
+  const scope = useRef(null);
+  const scopeSize = useRef({ w: 0, h: 0 });
+  const live = useRef({});
+  const lines = useRef({});
 
-  const moveObstacle = (cm) => setObstacle(Math.max(OBSTACLE_MIN, Math.min(OBSTACLE_MAX, cm)));
+  useEffect(() => {
+    Object.assign(simRef.current.params, { mode, target, kp, kd, noise, filter, moving });
+  }, [mode, target, kp, kd, noise, filter, moving]);
+  useEffect(() => {
+    simRef.current.boxBase = boxBase;
+  }, [boxBase]);
+
+  const paint = useCallback(() => {
+    const canvas = scope.current;
+    const { w, h } = scopeSize.current;
+    if (canvas && w > 0) drawScope(canvas.getContext('2d'), simRef.current, w, h);
+  }, []);
+
+  const paintText = useCallback(() => {
+    const s = simRef.current;
+    const el = live.current;
+    const set = (key, text) => {
+      if (el[key]) el[key].textContent = text;
+    };
+    set('d', s.measured.toFixed(1));
+    set('err', signed(s.error, 1));
+    set('pow', signed(s.u, 2));
+    set('rate', signed(s.dErr, 1));
+    set('echo', `${s.echo} µs`);
+    set('chipD', `${s.measured.toFixed(1)} cm`);
+    set('chipE', `${signed(s.error, 1)} cm`);
+    set('chipU', signed(s.u, 2));
+    if (lines.current.fwd) lines.current.fwd.dataset.on = String(s.params.mode === 'bang' && s.branch === 1);
+    if (lines.current.back) lines.current.back.dataset.on = String(s.params.mode === 'bang' && s.branch === 2);
+  }, []);
+
+  // Size the scope's canvas to its box, sharp on high-density screens.
+  useEffect(() => {
+    const canvas = scope.current;
+    if (!canvas) return undefined;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+      scopeSize.current = { w: width, h: height };
+      paint();
+    });
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, [paint]);
+
+  // The loop: step the model, redraw the scope, refresh the numbers a few times a second.
+  useEffect(() => {
+    paintText();
+    paint();
+    if (!running || !visible) return undefined;
+    let raf = 0;
+    let last = performance.now();
+    let lastText = 0;
+    const tick = (now) => {
+      stepSim(simRef.current, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      paint();
+      if (now - lastText > 90) {
+        lastText = now;
+        paintText();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [running, visible, paint, paintText, mode]);
+
+  const reset = () => {
+    const fresh = createSim();
+    Object.assign(fresh.params, { mode, target, kp, kd, noise, filter, moving });
+    fresh.boxBase = boxBase;
+    fresh.box = boxBase;
+    Object.assign(simRef.current, fresh);
+    paint();
+    paintText();
+  };
+
+  const onBoxDrag = useCallback((cm) => {
+    const clamped = Math.round(Math.max(BOX_MIN, Math.min(BOX_MAX, cm)));
+    simRef.current.boxBase = clamped;
+    setBoxBase(clamped);
+  }, []);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-brand-navy/10 bg-gradient-to-b from-white to-brand-paper shadow-premium lg:col-span-8 lg:flex lg:flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-brand-navy/[0.07] px-5 py-3">
-          <span className="mono-label hidden whitespace-nowrap text-brand-navy/60 sm:inline">Arena · 200 cm</span>
-          <div className="ml-auto flex items-center gap-2 whitespace-nowrap" aria-live="polite">
-            <span className="mono-label rounded-full bg-brand-navy px-3 py-1 text-white">
-              <span className="text-white/60">distance</span>{' '}
-              <span key={live ? 'live' : 'parked'} ref={readout} className="tabular-nums text-brand-gold">
-                {live ? '—' : parkedDistance}
-              </span>{' '}
-              cm
+    <div ref={root} className="flex flex-col gap-5">
+      <div className="overflow-hidden rounded-[1.75rem] border border-brand-navy/10 bg-white shadow-premium">
+        {/* Header: controller, and what the robot sees right now */}
+        <div className="flex flex-col gap-3 border-b border-brand-navy/[0.07] px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+          <Segmented value={mode} onChange={setMode} />
+          <div className="flex flex-wrap items-center gap-1.5" aria-hidden="true">
+            <span className="mono-label rounded-full bg-brand-navy px-2.5 py-1 text-[10px] text-white">
+              <span className="text-white/55">sensor </span>
+              <LiveVal name="chipD" liveRef={live} className="tabular-nums text-brand-gold" />
             </span>
-            <span
-              className={`mono-label rounded-full px-3 py-1 transition-colors ${
-                turning ? 'bg-brand-gold text-brand-ink' : 'bg-brand-primary/10 text-brand-primary'
-              }`}
-            >
-              {turning ? 'turnAround()' : 'driveForward()'}
+            <span className="mono-label rounded-full bg-brand-paper px-2.5 py-1 text-[10px] text-brand-navy ring-1 ring-brand-navy/10">
+              <span className="text-brand-navy/50">error </span>
+              <LiveVal name="chipE" liveRef={live} className="tabular-nums" />
+            </span>
+            <span className="mono-label rounded-full bg-brand-paper px-2.5 py-1 text-[10px] text-brand-navy ring-1 ring-brand-navy/10">
+              <span className="text-brand-navy/50">power </span>
+              <LiveVal name="chipU" liveRef={live} className="tabular-nums" />
             </span>
           </div>
         </div>
-        <SceneMount
-          scene={SensorScene}
-          sceneProps={{
-            obstacle,
-            threshold,
-            live,
-            readoutRef: readout,
-            onMode: setLiveMode,
-            onObstacle: moveObstacle,
-            draggable: fine,
-          }}
-          label="A small rover with an ultrasonic sensor drives across a 2 metre arena towards a box, stops when the box is closer than the stop distance, turns around and drives back."
-          className="h-[230px] touch-pan-y sm:h-[380px] lg:h-auto lg:min-h-[430px] lg:flex-1"
-          fallback={
-            <div className="flex h-full items-center p-6">
-              <ArenaSketch obstacle={obstacle} threshold={threshold} />
+        <p className="border-b border-brand-navy/[0.07] bg-brand-paper/60 px-4 py-2.5 text-[14px] leading-relaxed text-brand-ink/70 sm:px-5">
+          <strong className="font-heading font-semibold text-brand-navy">{CONTROLLERS[mode].label}.</strong> {CONTROLLERS[mode].note}
+        </p>
+
+        <div className="grid lg:grid-cols-12">
+          <div className="lg:col-span-8 lg:border-r lg:border-brand-navy/[0.07]">
+            <div className="relative">
+              <SceneMount
+                scene={SensorScene}
+                sceneProps={{ simRef, onBoxDrag, draggable: fine }}
+                label={`A two-wheel rover with an ultrasonic sensor holds a ${target} cm gap to a cardboard box on a ${TRACK / 100} metre mat, using ${CONTROLLERS[mode].label}.`}
+                className="h-[250px] touch-pan-y sm:h-[320px] lg:h-[340px]"
+                fallback={<ArenaSketch />}
+              />
+              {fine && <p className="mono-label pointer-events-none absolute left-4 top-3 text-[10px] text-brand-navy/40">Drag the box</p>}
             </div>
-          }
-        />
-        {fine && live && (
-          <p className="mono-label pointer-events-none absolute bottom-4 left-5 text-brand-navy/45">Tip · drag the gold box</p>
-        )}
+            <div className="border-t border-brand-navy/[0.07] px-3 pb-3 pt-2 sm:px-4">
+              <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-brand-ink/60">
+                <span className="mono-label text-[10px] text-brand-navy/50">Scope · last {HISTORY} s</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-0.5 w-4 rounded bg-brand-primary" /> real distance
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#2A7BDB]/60" /> sensor reading
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-0 w-4 border-t-2 border-dashed border-brand-gold" /> target
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-4 rounded-sm bg-brand-navy/25" /> motor power
+                </span>
+              </div>
+              <canvas
+                ref={scope}
+                className="block h-[150px] w-full sm:h-[170px]"
+                role="img"
+                aria-label="Scope: the gap to the box over the last ten seconds against the target, and the motor power underneath."
+              />
+            </div>
+          </div>
+          <div className="bg-brand-ink p-3 sm:p-4 lg:col-span-4">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <span className="mono-label text-[10px] text-brand-secondary">rover.ino</span>
+              <span className="flex gap-1.5" aria-hidden="true">
+                <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                <span className={`h-2.5 w-2.5 rounded-full ${running ? 'bg-[#2fd27a]' : 'bg-brand-gold'}`} />
+              </span>
+            </div>
+            <Code mode={mode} target={target} kp={kp} kd={kd} filter={filter} liveRef={live} linesRef={lines} />
+          </div>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-6 lg:col-span-4">
-        <div className="rounded-[1.5rem] bg-brand-ink p-5 font-mono text-[13px] leading-6 shadow-premium">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="mono-label text-brand-secondary">rover.ino</span>
-            <span className="flex gap-1.5" aria-hidden="true">
-              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-              <span className="h-2.5 w-2.5 rounded-full bg-brand-gold" />
-            </span>
-          </div>
-          <CodeLine n={1}>
-            <span className="text-brand-secondary">void</span> loop() {'{'}
-          </CodeLine>
-          <CodeLine n={2}>
-            {'  '}
-            <span className="text-brand-secondary">int</span> distance = sonar.read();
-          </CodeLine>
-          <CodeLine n={3}>
-            {'  '}
-            <span className="text-brand-secondary">if</span> (distance {'<'}{' '}
-            <span className="rounded bg-brand-gold/25 px-1 text-brand-gold">{threshold}</span>) {'{'}
-          </CodeLine>
-          <CodeLine n={4} active={turning}>
-            {'    '}turnAround();
-          </CodeLine>
-          <CodeLine n={5}>{'  } '}<span className="text-brand-secondary">else</span>{' {'}</CodeLine>
-          <CodeLine n={6} active={!turning}>
-            {'    '}driveForward();
-          </CodeLine>
-          <CodeLine n={7}>{'  }'}</CodeLine>
-          <CodeLine n={8}>{'}'}</CodeLine>
-        </div>
-
-        <div className="sheet flex flex-col gap-5 p-5">
-          <Slider
-            id="sensor-box"
-            label="Where's the box?"
-            hint="Distance of the box from the back wall."
-            value={obstacle}
-            min={OBSTACLE_MIN}
-            max={OBSTACLE_MAX}
-            onChange={moveObstacle}
-          />
-          <Slider
-            id="sensor-stop"
-            label="Stop distance"
-            hint="The number in the if-statement. Try a big one."
-            value={threshold}
-            min={10}
-            max={60}
-            onChange={setThreshold}
-          />
+      {/* Controls */}
+      <div className="sheet grid gap-x-8 gap-y-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Slider id="ctl-target" label="Target gap" hint="The distance the rover tries to hold." value={target} min={15} max={70} onChange={setTarget} format={(v) => `${v} cm`} />
+        <Slider
+          id="ctl-kp"
+          label="KP, proportional gain"
+          hint={mode === 'bang' ? 'Not used by if / else.' : 'Power per cm of error. Push it up to see overshoot.'}
+          value={kp}
+          min={0.01}
+          max={0.2}
+          step={0.005}
+          onChange={setKp}
+          format={(v) => v.toFixed(3)}
+          disabled={mode === 'bang'}
+        />
+        <Slider
+          id="ctl-kd"
+          label="KD, derivative gain"
+          hint={mode === 'pd' ? 'Braking on the rate of change. Zero turns PD back into P.' : 'Only used by PD control.'}
+          value={kd}
+          min={0}
+          max={0.04}
+          step={0.002}
+          onChange={setKd}
+          format={(v) => v.toFixed(3)}
+          disabled={mode !== 'pd'}
+        />
+        <Slider id="ctl-box" label="Box position" hint={moving ? 'The middle of its drift.' : 'Where the box sits.'} value={boxBase} min={BOX_MIN} max={BOX_MAX} onChange={setBoxBase} format={(v) => `${v} cm`} />
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
+          <Toggle label="Box drifts" checked={moving} onChange={setMoving} />
+          <Toggle label="Sensor noise" checked={noise} onChange={setNoise} />
+          <Toggle label="Filter readings" checked={filter} onChange={setFilter} />
+          <span className="flex-1" />
+          <button
+            type="button"
+            onClick={() => setRunning((r) => !r)}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-brand-navy px-4 font-heading text-[13px] font-semibold text-white transition hover:-translate-y-0.5"
+          >
+            {running ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+            {running ? 'Pause' : 'Run'}
+          </button>
+          <button
+            type="button"
+            onClick={reset}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white px-4 font-heading text-[13px] font-semibold text-brand-navy ring-1 ring-brand-navy/10 transition hover:-translate-y-0.5 hover:ring-brand-navy/25"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" /> Reset
+          </button>
         </div>
       </div>
     </div>
