@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import Navbar from './Navbar';
 import Footer from './Footer';
+import SiteIntro from '../intro/SiteIntro';
 import { scrollToTarget, startLenis, stopLenis } from '../../hooks/lenis';
 import { usePrefersReducedMotion } from '../../hooks/useMediaQuery';
 
@@ -64,6 +65,7 @@ export default function Layout({ children }) {
       >
         Skip to content
       </a>
+      <SiteIntro />
       <ScrollManager />
       <Navbar />
       <main id="main" className="flex-grow">
