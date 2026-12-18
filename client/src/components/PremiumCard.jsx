@@ -1,21 +1,18 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 
-const PremiumCard = ({ children, className = '', onClick }) => {
+// A white notebook sheet that lifts on hover, with a gold edge that lights up.
+// Also used by the admin dashboard.
+export default function PremiumCard({ children, className = '', onClick, as = 'div' }) {
+  const Component = motion[as] ?? motion.div;
   return (
-    <motion.div
-      whileHover={{ y: -6, scale: 1.01 }}
-      transition={{ type: "spring", stiffness: 350, damping: 22 }}
+    <Component
+      whileHover={{ y: -6 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 24 }}
       onClick={onClick}
-      className={`glass-panel dark:bg-[#1E293B]/75 dark:border-white/10 p-8 rounded-premium shadow-premium hover:shadow-premium-hover border border-brand-primary/10 transition-all duration-300 relative overflow-hidden group ${onClick ? 'cursor-pointer' : ''} ${className}`}
+      className={`group relative overflow-hidden rounded-premium border border-brand-navy/10 bg-white p-7 shadow-sheet transition-shadow duration-300 hover:shadow-premium-hover ${onClick ? 'cursor-pointer' : ''} ${className}`}
     >
-      <div className="absolute top-0 left-0 w-full h-[3px] bg-brand-primary group-hover:bg-brand-gold transition-colors duration-300" />
-      
-      <div className="absolute -bottom-10 -right-10 w-24 h-24 rounded-full bg-brand-primary/5 group-hover:bg-brand-gold/10 transition-colors duration-300 blur-xl pointer-events-none" />
-
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-brand-gold transition-transform duration-500 group-hover:scale-x-100" />
       {children}
-    </motion.div>
+    </Component>
   );
-};
-
-export default PremiumCard;
+}

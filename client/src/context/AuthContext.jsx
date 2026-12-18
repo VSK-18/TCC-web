@@ -8,6 +8,13 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('cc_token') || null);
   const [loading, setLoading] = useState(true);
 
+  const logout = () => {
+    localStorage.removeItem('cc_token');
+    delete axios.defaults.headers.common['Authorization'];
+    setToken(null);
+    setUser(null);
+  };
+
   useEffect(() => {
     const fetchUser = async () => {
       if (!token) {
@@ -36,13 +43,6 @@ export const AuthProvider = ({ children }) => {
     setToken(receivedToken);
     setUser(receivedUser);
     return receivedUser;
-  };
-
-  const logout = () => {
-    localStorage.removeItem('cc_token');
-    delete axios.defaults.headers.common['Authorization'];
-    setToken(null);
-    setUser(null);
   };
 
   return (

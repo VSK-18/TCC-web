@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -38,7 +38,7 @@ const AdminDashboard = () => {
     }
   }, [user, authLoading, navigate]);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     if (!token) return;
     try {
       setLoading(true);
@@ -62,13 +62,14 @@ const AdminDashboard = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
-    if (user && token) {
-      fetchData();
-    }
-  }, [user, token]);
+    if (!user || !token) return undefined;
+    // Load on the next tick, so the effect itself never sets state synchronously.
+    const id = window.setTimeout(fetchData, 0);
+    return () => window.clearTimeout(id);
+  }, [user, token, fetchData]);
 
   // ENQUIRY ACTIONS
   const updateEnquiryStatus = async (id, status) => {
