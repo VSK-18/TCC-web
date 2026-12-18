@@ -1,158 +1,198 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Camera, Layers, Plus } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, Maximize2, X } from 'lucide-react';
+import Illustration from '../components/graphics/Illustration';
+import PageHeader from '../components/ui/PageHeader';
+import Reveal from '../components/ui/Reveal';
+import { galleryCategories, gallerySketches } from '../data/gallery';
 
-const Gallery = () => {
-  const [items, setItems] = useState([]);
-  const [category, setCategory] = useState('All');
-  const [loading, setLoading] = useState(true);
+function Artwork({ item, large = false }) {
+  if (item.imageUrl) {
+    return (
+      <img
+        src={item.imageUrl}
+        alt={item.caption || item.title || 'Gallery photo'}
+        loading="lazy"
+        className={large ? 'max-h-[62vh] w-full rounded-2xl object-contain' : 'h-auto w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]'}
+      />
+    );
+  }
+  return (
+    <Illustration
+      kind={item.kind}
+      tone="paper"
+      aspect={large ? 'landscape' : item.aspect}
+      className={large ? 'mx-auto block h-auto max-h-[62vh] w-full rounded-2xl' : 'block h-auto w-full transition-transform duration-700 group-hover:scale-[1.04]'}
+    />
+  );
+}
 
-  // High-fidelity fallback items for when the DB is initially empty
-  const defaultItems = [
-    {
-      _id: 'd1',
-      imageUrl: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="100%" height="100%" fill="%232563EB" opacity="0.04"/><circle cx="200" cy="150" r="60" stroke="%232563EB" stroke-width="2" fill="none" opacity="0.2"/><path d="M120,150 L280,150 M200,70 L200,230" stroke="%232563EB" stroke-width="1.5" stroke-dasharray="4" opacity="0.2"/><text x="50%" y="50%" font-family="Sora" font-size="16" fill="%231E293B" font-weight="bold" text-anchor="middle">Chassis CAD Draft</text><text x="50%" y="58%" font-family="Inter" font-size="11" fill="%232563EB" text-anchor="middle">Category: Robotics</text></svg>',
-      caption: 'CAD mechanical drivetrain layout constructed by high-school builders.',
-      category: 'Robotics'
-    },
-    {
-      _id: 'd2',
-      imageUrl: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500" viewBox="0 0 400 500"><rect width="100%" height="100%" fill="%23C9A227" opacity="0.04"/><circle cx="200" cy="250" r="80" stroke="%23C9A227" stroke-width="2" fill="none" opacity="0.2"/><path d="M200,100 L200,400 M100,250 L300,250" stroke="%23C9A227" stroke-width="1" opacity="0.2"/><text x="50%" y="50%" font-family="Sora" font-size="16" fill="%231E293B" font-weight="bold" text-anchor="middle">FTC Robotics Arena</text><text x="50%" y="54%" font-family="Inter" font-size="11" fill="%23C9A227" text-anchor="middle">Category: Exhibitions</text></svg>',
-      caption: 'Full-court robot drive tests on high-traction playgrids.',
-      category: 'Exhibitions'
-    },
-    {
-      _id: 'd3',
-      imageUrl: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="320" viewBox="0 0 400 320"><rect width="100%" height="100%" fill="%232563EB" opacity="0.04"/><rect x="80" y="80" width="240" height="160" rx="10" stroke="%232563EB" stroke-width="2" fill="none" opacity="0.2"/><text x="50%" y="50%" font-family="Sora" font-size="16" fill="%231E293B" font-weight="bold" text-anchor="middle">IoT Solder Station</text><text x="50%" y="58%" font-family="Inter" font-size="11" fill="%232563EB" text-anchor="middle">Category: Camps</text></svg>',
-      caption: 'Solder bench testing customized ESP32 telemetry nodes.',
-      category: 'Camps'
-    },
-    {
-      _id: 'd4',
-      imageUrl: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="420" viewBox="0 0 400 420"><rect width="100%" height="100%" fill="%231E293B" opacity="0.04"/><circle cx="200" cy="210" r="100" stroke="%231E293B" stroke-width="1" fill="none" opacity="0.1"/><text x="50%" y="50%" font-family="Sora" font-size="16" fill="%231E293B" font-weight="bold" text-anchor="middle">OpenCV Navigation</text><text x="50%" y="56%" font-family="Inter" font-size="11" fill="%231E293B" text-anchor="middle">Category: Robotics</text></svg>',
-      caption: 'Neural network vision models tracking path coordinate coordinates.',
-      category: 'Robotics'
-    },
-    {
-      _id: 'd5',
-      imageUrl: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="100%" height="100%" fill="%232563EB" opacity="0.04"/><path d="M100,50 L300,250 M100,250 L300,50" stroke="%232563EB" stroke-width="1.5" opacity="0.15"/><text x="50%" y="50%" font-family="Sora" font-size="16" fill="%231E293B" font-weight="bold" text-anchor="middle">3D Print Laboratory</text><text x="50%" y="58%" font-family="Inter" font-size="11" fill="%232563EB" text-anchor="middle">Category: Camps</text></svg>',
-      caption: 'Custom polycarbonate gear fabrication via precise thermal nozzle runs.',
-      category: 'Camps'
-    },
-    {
-      _id: 'd6',
-      imageUrl: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="480" viewBox="0 0 400 480"><rect width="100%" height="100%" fill="%23C9A227" opacity="0.04"/><polygon points="200,80 320,380 80,380" stroke="%23C9A227" stroke-width="1.5" fill="none" opacity="0.2"/><text x="50%" y="50%" font-family="Sora" font-size="16" fill="%231E293B" font-weight="bold" text-anchor="middle">Annual Innovation Fest</text><text x="50%" y="55%" font-family="Inter" font-size="11" fill="%23C9A227" text-anchor="middle">Category: Exhibitions</text></svg>',
-      caption: 'Exhibition of modular weather station rigs built by young inventors.',
-      category: 'Exhibitions'
-    }
-  ];
-
-  const fetchGallery = async () => {
-    try {
-      setLoading(true);
-      const res = await axios.get('/api/gallery');
-      if (res.data && res.data.length > 0) {
-        setItems(res.data);
-      } else {
-        setItems(defaultItems);
-      }
-    } catch (error) {
-      console.error('Error fetching gallery:', error);
-      setItems(defaultItems); // Fallback on error
-    } finally {
-      setLoading(false);
-    }
-  };
+function Lightbox({ item, onClose }) {
+  const ref = useRef(null);
 
   useEffect(() => {
-    fetchGallery();
-  }, []);
-
-  const categories = ['All', 'Robotics', 'Camps', 'Exhibitions'];
-
-  const filteredItems = category === 'All' 
-    ? items 
-    : items.filter(item => item.category === category);
+    const dialog = ref.current;
+    if (!dialog) return undefined;
+    if (item && !dialog.open) dialog.showModal();
+    if (!item && dialog.open) dialog.close();
+    return undefined;
+  }, [item]);
 
   return (
-    <div className="relative overflow-x-hidden pt-20">
-      {/* Header */}
-      <section className="relative py-20 bg-[#FCFCFA] blueprint-grid border-b border-brand-primary/5">
-        <div className="absolute inset-0 blueprint-grid-sub pointer-events-none" />
-        <div className="max-w-7xl mx-auto px-6 text-center relative z-10 flex flex-col items-center gap-4">
-          <span className="text-xs uppercase tracking-widest text-brand-primary font-bold font-heading px-3 py-1 rounded-full bg-brand-primary/10 border border-brand-primary/20">
-            Showcase
-          </span>
-          <h1 className="font-heading font-extrabold text-4xl md:text-6xl text-brand-dark tracking-tight">
-            Innovation <span className="text-brand-primary">Gallery</span>
-          </h1>
-          <p className="text-brand-dark/70 text-sm md:text-base max-w-2xl leading-relaxed">
-            A visual documentation of actual student prototypes, hardware builds, and national tournaments. Real parts, real designs.
-          </p>
-
-          {/* Filtering */}
-          <div className="flex flex-wrap gap-2 justify-center mt-6">
-            {categories.map(cat => (
-              <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`px-4 py-2 rounded-full font-heading text-xs font-semibold transition-all duration-300 ${
-                  category === cat 
-                    ? 'bg-brand-primary text-white shadow-premium' 
-                    : 'bg-brand-primary/5 text-brand-dark/70 hover:bg-brand-primary/10'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+      className="w-[min(56rem,calc(100vw-2rem))] max-w-none rounded-[1.75rem] bg-white p-0 shadow-2xl backdrop:bg-brand-ink/70 backdrop:backdrop-blur-sm"
+      aria-label={item?.title || item?.caption || 'Gallery item'}
+    >
+      {item && (
+        <div className="p-4 sm:p-6">
+          <div className="flex items-start justify-between gap-4 px-1 pb-4">
+            <div>
+              <span className="mono-label text-brand-primary">
+                {item.category}
+                {!item.imageUrl && ' · Sketch'}
+              </span>
+              {item.title && <h2 className="mt-1 font-heading text-xl font-bold text-brand-navy">{item.title}</h2>}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-navy/5 text-brand-navy hover:bg-brand-navy/10"
+              aria-label="Close"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
+          <Artwork item={item} large />
+          {item.caption && <p className="px-1 pt-4 text-[15px] leading-relaxed text-brand-ink/70">{item.caption}</p>}
         </div>
-      </section>
+      )}
+    </dialog>
+  );
+}
 
-      {/* Grid Container */}
-      <section className="py-16 bg-[#FCFCFA] min-h-[60vh]">
-        <div className="max-w-7xl mx-auto px-6">
-          {loading ? (
-            <div className="flex items-center justify-center py-24">
-              <div className="w-8 h-8 border-4 border-brand-primary border-t-transparent rounded-full animate-spin" />
+export default function Gallery() {
+  const [items, setItems] = useState(null);
+  const [category, setCategory] = useState('All');
+  const [open, setOpen] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    axios
+      .get('/api/gallery')
+      .then((res) => {
+        if (!alive) return;
+        const photos = Array.isArray(res.data) ? res.data.filter((p) => p?.imageUrl) : [];
+        setItems(photos.length ? photos : gallerySketches);
+      })
+      .catch(() => alive && setItems(gallerySketches));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const list = items ?? [];
+  const sketches = list.length > 0 && !list[0].imageUrl;
+  const shown = category === 'All' ? list : list.filter((i) => i.category === category);
+
+  return (
+    <div className="overflow-x-clip">
+      <PageHeader
+        eyebrow="Showcase"
+        title="Innovation"
+        highlight="Gallery"
+        intro="A visual documentation of student prototypes, hardware builds, and national tournaments. Real parts, real designs."
+        compact
+      >
+        <div className="mt-8 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter gallery">
+          {galleryCategories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              aria-pressed={category === cat}
+              className={`relative min-h-[40px] rounded-full px-4 font-heading text-sm font-semibold transition-colors ${
+                category === cat ? 'text-white' : 'bg-white text-brand-navy/70 ring-1 ring-brand-navy/10 hover:text-brand-navy'
+              }`}
+            >
+              {category === cat && (
+                <motion.span layoutId="gallery-tab" className="absolute inset-0 rounded-full bg-brand-navy" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />
+              )}
+              <span className="relative">{cat}</span>
+            </button>
+          ))}
+        </div>
+      </PageHeader>
+
+      <section className="py-14 md:py-20" aria-label="Gallery">
+        <div className="mx-auto max-w-site px-5 sm:px-8">
+          {sketches && (
+            <p className="mono-label mb-8 text-center text-brand-navy/50">Blueprint sketches of lab builds · photos appear here as they are added</p>
+          )}
+          {items === null ? (
+            <div className="columns-1 gap-5 sm:columns-2 lg:columns-3" aria-hidden="true">
+              {[280, 380, 240, 320, 260, 360].map((h, i) => (
+                <div key={i} className="mb-5 animate-pulse rounded-[1.5rem] bg-brand-navy/[0.05]" style={{ height: h }} />
+              ))}
             </div>
           ) : (
-            <div className="columns-1 sm:columns-2 md:columns-3 gap-6 space-y-6">
-              <AnimatePresence>
-                {filteredItems.map(item => (
-                  <motion.div
+            <motion.ul layout className="columns-1 gap-5 sm:columns-2 lg:columns-3">
+              <AnimatePresence initial={false}>
+                {shown.map((item) => (
+                  <motion.li
                     layout
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.3 }}
                     key={item._id}
-                    className="break-inside-avoid glass-panel rounded-premium overflow-hidden border border-brand-primary/10 hover:border-brand-primary/30 transition-all duration-300 relative group shadow-premium hover:shadow-premium-hover cursor-pointer"
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ duration: 0.35 }}
+                    className="mb-5 break-inside-avoid"
                   >
-                    <img 
-                      src={item.imageUrl} 
-                      alt={item.caption} 
-                      className="w-full h-auto object-cover max-h-[500px] transition-transform duration-500 group-hover:scale-105"
-                      loading="lazy"
-                    />
-                    
-                    {/* Hover detail block */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-brand-dark/90 via-brand-dark/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6">
-                      <span className="text-[10px] font-heading font-extrabold uppercase tracking-widest text-brand-secondary bg-brand-secondary/15 px-2 py-0.5 rounded-full w-fit mb-2.5">
-                        {item.category}
+                    <button
+                      type="button"
+                      onClick={() => setOpen(item)}
+                      className="group block w-full overflow-hidden rounded-[1.5rem] border border-brand-navy/10 bg-white text-left shadow-sheet transition-shadow duration-300 hover:shadow-premium-hover"
+                    >
+                      <span className="relative block overflow-hidden">
+                        <Artwork item={item} />
+                        <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-brand-navy opacity-0 shadow-sheet transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                          <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                        </span>
                       </span>
-                      <p className="text-white text-sm font-medium leading-relaxed font-sans">{item.caption}</p>
-                    </div>
-                  </motion.div>
+                      <span className="block border-t border-brand-navy/[0.07] p-5">
+                        <span className="mono-label text-brand-primary">
+                          {item.category}
+                          {!item.imageUrl && ' · Sketch'}
+                        </span>
+                        {item.title && <span className="mt-1 block font-heading text-lg font-bold text-brand-navy">{item.title}</span>}
+                        {item.caption && <span className="mt-1 block text-[14.5px] leading-relaxed text-brand-ink/65">{item.caption}</span>}
+                      </span>
+                    </button>
+                  </motion.li>
                 ))}
               </AnimatePresence>
-            </div>
+            </motion.ul>
           )}
+          {items !== null && shown.length === 0 && (
+            <p className="py-16 text-center text-brand-ink/60">Nothing in this category yet. Try another filter.</p>
+          )}
+
+          <Reveal className="mt-16 flex flex-col items-center gap-4 text-center">
+            <p className="max-w-md text-lg text-brand-ink/70">Want your student's build to be the next one here?</p>
+            <Link to="/contact?form=register" className="btn-primary">
+              Register a student <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Reveal>
         </div>
       </section>
+
+      <Lightbox item={open} onClose={() => setOpen(null)} />
     </div>
   );
-};
-
-export default Gallery;
+}

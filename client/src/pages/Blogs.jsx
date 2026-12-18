@@ -1,231 +1,210 @@
-import React, { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import axios from 'axios';
-import PremiumCard from '../components/PremiumCard';
-import { Calendar, User, ArrowRight, Search, Tag } from 'lucide-react';
-import { defaultBlogs } from '../data/defaultBlogs';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, Calendar, Clock, Search, Tag, User } from 'lucide-react';
+import Cover from '../components/journal/Cover';
+import { formatDate, useJournal } from '../components/journal/useJournal';
+import Illustration from '../components/graphics/Illustration';
+import PageHeader from '../components/ui/PageHeader';
+import Reveal from '../components/ui/Reveal';
+import SectionHeading from '../components/ui/SectionHeading';
+import { featuredBuilds } from '../data/journal';
 
-const Blogs = () => {
-  const [blogs, setBlogs] = useState([]);
+function FilterChip({ active, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`min-h-[36px] rounded-full px-3.5 font-heading text-[13px] font-semibold transition-colors ${
+        active ? 'bg-brand-navy text-white' : 'bg-brand-navy/[0.05] text-brand-navy/70 hover:bg-brand-navy/10 hover:text-brand-navy'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export default function Blogs() {
+  const blogs = useJournal();
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState('All');
-  const [activeTag, setActiveTag] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [category, setCategory] = useState('All');
+  const [tag, setTag] = useState('');
 
-  const categoryMap = {
-    'Build Logs': 'Build & Stories',
-    'Young Creator Stories': 'Build & Stories',
-    'How It Works': 'How It Works',
-    'STEM Experiments': 'STEM Experiments',
-    'AI for Beginners': 'AI & Robotics 101',
-    'Robotics 101': 'AI & Robotics 101',
-    'Tech Careers': 'Tech Careers',
-    'Competition Diaries': 'Competition Diaries',
-    'Project Ideas': 'Project Ideas',
-    'Creator Toolkit': 'Project Ideas',
-  };
+  const { categories, tags } = useMemo(() => {
+    const list = blogs ?? [];
+    return {
+      categories: [...new Set(list.map((b) => b.category))],
+      tags: [...new Set(list.flatMap((b) => b.tags))],
+    };
+  }, [blogs]);
 
-  const allTags = [...new Set(defaultBlogs.flatMap((blog) => blog.tags))];
-  const allCategories = [...new Set(defaultBlogs.map((blog) => categoryMap[blog.category] || blog.category))];
+  // While someone is searching, results move up under the search box.
+  const searching = search.trim() !== '';
 
-  const fetchBlogs = async () => {
-    try {
-      setLoading(true);
-      let url = '/api/blogs';
-      const params = {};
-      if (search) params.search = search;
-      const res = await axios.get(url, { params });
-      if (res.data && res.data.length > 0) {
-        setBlogs(res.data);
-      } else {
-        // Apply category mapping to default blogs
-        const mappedBlogs = defaultBlogs.map(b => ({
-          ...b,
-          category: categoryMap[b.category] || b.category,
-        }));
-        let mockFiltered = mappedBlogs;
-        if (search) {
-          mockFiltered = mockFiltered.filter(b => 
-            b.title.toLowerCase().includes(search.toLowerCase()) || 
-            b.excerpt.toLowerCase().includes(search.toLowerCase())
-          );
-        }
-
-        if (activeCategory && activeCategory !== 'All') {
-          mockFiltered = mockFiltered.filter(b => b.category === activeCategory);
-        }
-        if (activeTag) {
-          mockFiltered = mockFiltered.filter(b => b.tags.includes(activeTag));
-        }
-        setBlogs(mockFiltered);
-      }
-    } catch (error) {
-      console.error('Error fetching blogs:', error);
-      setBlogs(defaultBlogs);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchBlogs();
-  }, [search, activeCategory, activeTag]);
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (blogs ?? []).filter((b) => {
+      if (category !== 'All' && b.category !== category) return false;
+      if (tag && !b.tags.includes(tag)) return false;
+      if (!q) return true;
+      return [b.title, b.excerpt, ...b.tags].some((s) => s?.toLowerCase().includes(q));
+    });
+  }, [blogs, search, category, tag]);
 
   return (
-    <div className="relative overflow-x-hidden pt-20">
-      <section className="relative py-20 bg-[#FCFCFA] blueprint-grid border-b border-brand-primary/5">
-        <div className="absolute inset-0 blueprint-grid-sub pointer-events-none" />
-        <div className="max-w-7xl mx-auto px-6 text-center relative z-10 flex flex-col items-center gap-4">
-          <span className="text-xs uppercase tracking-widest text-brand-primary font-bold font-heading px-3 py-1 rounded-full bg-brand-primary/10 border border-brand-primary/20">
-            Insights
-          </span>
-          <h1 className="font-heading font-extrabold text-4xl md:text-6xl text-brand-dark tracking-tight">
-            The Curious <span className="text-brand-primary">Journal</span>
-          </h1>
-          <div className="text-brand-dark/70 text-sm md:text-base max-w-2xl leading-relaxed space-y-4">
-            <p>Digital Twin for Robotics: Developed a digital‑twin framework for simulating and monitoring robotic systems, enabling real-time visualization, system analysis, and testing in a virtual environment before deployment.</p>
-            <p>AR‑Based Human–Robot Interaction System: Developed an AR‑enabled system for improved human‑robot interaction using AR markers for localization and landmark identification, object/goal visualization, and intuitive interaction between humans and robots.</p>
-            <p>Edge AI / TinyML Anomaly Detection with Node‑RED: Built an edge‑AI system for real‑time anomaly detection using TinyML on devices such as ESP32/Raspberry Pi, with Node‑RED for data visualization, monitoring, and IoT‑based system integration.</p>
-            <p>Autonomous Robotics Platform: Developed an autonomous mobile robotic platform integrating ROS/ROS 2, SLAM, navigation, computer vision, and sensors to enable mapping, localization, path planning, and autonomous movement in dynamic environments.</p>
-          </div>
-
-          <div className="relative mt-8 max-w-md w-full">
-            <input
-              type="text"
-              placeholder="Search journals or tech stacks..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full px-5 py-3 rounded-full border border-brand-primary/10 focus:outline-none focus:border-brand-primary/30 shadow-premium font-sans text-sm text-brand-dark"
-            />
-            <Search className="w-5 h-5 text-brand-dark/30 absolute right-4 top-3" />
-          </div>
+    <div className="overflow-x-clip">
+      <PageHeader eyebrow="Insights" title="The Curious" highlight="Journal" intro="Build logs, how-it-works guides and project ideas from the lab." compact>
+        <div className="relative mx-auto mt-8 max-w-md">
+          <label htmlFor="journal-search" className="sr-only">
+            Search the journal
+          </label>
+          <input
+            id="journal-search"
+            type="search"
+            placeholder="Search journals or tech stacks…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="field rounded-full py-3.5 pl-5 pr-12 shadow-sheet"
+          />
+          <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-brand-navy/35" aria-hidden="true" />
         </div>
-      </section>
+        <p className="mono-label mt-4 h-4 text-brand-ink/50" aria-live="polite">
+          {searching && blogs ? `${shown.length} ${shown.length === 1 ? 'article' : 'articles'} found` : ''}
+        </p>
+      </PageHeader>
 
-      <section className="py-16 bg-[#FCFCFA]">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12">
-          <div className="lg:col-span-9 flex flex-col gap-8">
-            {loading ? (
-              <div className="flex items-center justify-center py-20">
-                <div className="w-8 h-8 border-4 border-brand-primary border-t-transparent rounded-full animate-spin" />
+      {!searching && (
+        <section className="py-20 md:py-24" aria-labelledby="featured-title">
+          <div className="mx-auto max-w-site px-5 sm:px-8">
+            <SectionHeading id="featured-title" align="left" eyebrow="Research builds" title="Featured builds" />
+            <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {featuredBuilds.map((b, i) => (
+                <Reveal as="li" key={b.title} delay={i * 0.06} className="group overflow-hidden rounded-[1.5rem] border border-brand-navy/10 bg-white shadow-sheet transition-shadow hover:shadow-premium-hover">
+                  <div className="aspect-[4/3] overflow-hidden">
+                    <Illustration kind={b.kind} tone="navy" aspect="landscape" className="h-full w-full transition-transform duration-700 group-hover:scale-105" />
+                  </div>
+                  <div className="p-5">
+                    <h3 className="font-heading text-lg font-bold leading-snug text-brand-navy">{b.title}</h3>
+                    <p className="mt-2 text-[14.5px] leading-relaxed text-brand-ink/65">{b.desc}</p>
+                  </div>
+                </Reveal>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      <section className="border-t border-brand-navy/[0.06] bg-white/60 py-20 md:py-24" aria-labelledby="articles-title">
+        <div className="mx-auto grid max-w-site gap-12 px-5 sm:px-8 lg:grid-cols-12">
+          <div className="lg:col-span-9">
+            <h2 id="articles-title" className="sr-only">
+              Articles
+            </h2>
+            {blogs === null ? (
+              <div className="flex flex-col gap-6" aria-hidden="true">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-56 animate-pulse rounded-[1.5rem] bg-brand-navy/[0.05]" />
+                ))}
               </div>
-            ) : blogs.length === 0 ? (
-              <div className="text-center py-20 text-brand-dark/50 font-sans">
-                No articles match your search parameters.
+            ) : shown.length === 0 ? (
+              <div className="sheet px-6 py-16 text-center">
+                <p className="font-heading text-lg font-bold text-brand-navy">No articles match your search.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setCategory('All');
+                    setTag('');
+                  }}
+                  className="btn-ghost mt-5"
+                >
+                  Clear filters
+                </button>
               </div>
             ) : (
-              blogs.map(blog => (
-                <PremiumCard key={blog._id} className="flex flex-col md:flex-row gap-6 p-6">
-                  <div className="md:w-1/3 rounded-xl overflow-hidden bg-brand-gray/50 flex items-center justify-center shrink-0 border border-brand-primary/5">
-                    <img 
-                      src={blog.coverImage} 
-                      alt={blog.title} 
-                      className="w-full h-48 md:h-full object-cover"
-                    />
-                  </div>
-
-                  <div className="flex flex-col justify-between py-1 flex-1">
-                    <div className="flex flex-col gap-3">
-                      <div className="flex items-center gap-4 text-xs text-brand-dark/55">
-                        <span className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> {new Date(blog.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
-                        <span className="flex items-center gap-1.5"><User className="w-3.5 h-3.5" /> {blog.author}</span>
-                      </div>
-                      <h3 className="font-heading font-extrabold text-xl md:text-2xl text-brand-dark hover:text-brand-primary transition-colors leading-tight">
-                        <Link to={`/blogs/${blog.slug}`}>{blog.title}</Link>
-                      </h3>
-                      <p className="text-brand-dark/70 text-sm leading-relaxed">{blog.excerpt}</p>
-                    </div>
-
-                    <div className="flex items-center justify-between mt-6">
-                      <div className="flex flex-wrap gap-1.5">
-                        {blog.tags.map(t => (
-                          <span key={t} className="text-[10px] font-heading font-bold uppercase tracking-wider text-brand-primary/70 bg-brand-primary/5 px-2 py-0.5 rounded-full border border-brand-primary/5">
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-                      
-                      <Link 
-                        to={`/blogs/${blog.slug}`}
-                        className="flex items-center gap-1 text-xs font-semibold text-brand-primary hover:text-brand-gold transition-colors font-heading"
-                      >
-                        Read Article <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-                </PremiumCard>
-              ))
+              <motion.ul layout className="flex flex-col gap-6">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {shown.map((blog) => (
+                    <motion.li
+                      layout
+                      key={blog._id ?? blog.slug}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.97 }}
+                      transition={{ duration: 0.35 }}
+                    >
+                      <article className="group relative grid overflow-hidden rounded-[1.5rem] border border-brand-navy/10 bg-white shadow-sheet transition-shadow duration-300 focus-within:shadow-premium-hover hover:shadow-premium-hover md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                        <div className="aspect-[2/1] overflow-hidden md:aspect-auto">
+                          <Cover blog={blog} className="transition-transform duration-700 group-hover:scale-105" />
+                        </div>
+                        <div className="flex flex-col p-6 md:p-7">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-brand-ink/55">
+                            <span className="mono-label text-brand-primary">{blog.category}</span>
+                            <span className="flex items-center gap-1.5">
+                              <Calendar className="h-3.5 w-3.5" aria-hidden="true" /> {formatDate(blog.createdAt)}
+                            </span>
+                            {blog.readTime && (
+                              <span className="flex items-center gap-1.5">
+                                <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {blog.readTime}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="mt-3 font-heading text-xl font-extrabold leading-tight text-brand-navy md:text-2xl">
+                            <Link to={`/blogs/${blog.slug}`} className="after:absolute after:inset-0 hover:text-brand-primary">
+                              {blog.title}
+                            </Link>
+                          </h3>
+                          <p className="mt-2 flex-1 text-[15px] leading-relaxed text-brand-ink/65">{blog.excerpt}</p>
+                          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                            <span className="flex items-center gap-1.5 text-[13px] text-brand-ink/55">
+                              <User className="h-3.5 w-3.5" aria-hidden="true" /> {blog.author}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-heading text-sm font-semibold text-brand-primary">
+                              Read Article <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                            </span>
+                          </div>
+                        </div>
+                      </article>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </motion.ul>
             )}
           </div>
 
-          <div className="lg:col-span-3 flex flex-col gap-8">
-            {/* Category Filter */}
-            <div className="glass-panel p-6 rounded-premium border border-brand-primary/10 shadow-premium mb-6">
-              <h4 className="font-heading font-semibold text-base text-brand-dark mb-4 flex items-center gap-2">
-                <Tag className="w-4 h-4 text-brand-primary" /> Filter Categories
-              </h4>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => setActiveCategory('All')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold font-heading transition-all ${
-                    activeCategory === 'All' 
-                      ? 'bg-brand-primary text-white' 
-                      : 'bg-brand-primary/5 text-brand-dark/70 hover:bg-brand-primary/10'
-                  }`}
-                >
+          <aside className="flex flex-col gap-6 lg:col-span-3" aria-label="Filters">
+            <div className="sheet p-5 lg:sticky lg:top-28">
+              <h2 className="flex items-center gap-2 font-heading text-base font-bold text-brand-navy">
+                <Tag className="h-4 w-4 text-brand-primary" aria-hidden="true" /> Categories
+              </h2>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <FilterChip active={category === 'All'} onClick={() => setCategory('All')}>
                   All
-                </button>
-                {allCategories.map(cat => (
-                  <button
-                    key={cat}
-                    onClick={() => setActiveCategory(cat)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold font-heading transition-all ${
-                      activeCategory === cat 
-                        ? 'bg-brand-primary text-white' 
-                        : 'bg-brand-primary/5 text-brand-dark/70 hover:bg-brand-primary/10'
-                    }`}
-                  >
-                    {cat}
-                  </button>
+                </FilterChip>
+                {categories.map((c) => (
+                  <FilterChip key={c} active={category === c} onClick={() => setCategory(c)}>
+                    {c}
+                  </FilterChip>
                 ))}
               </div>
-            </div>
-            {/* Tag Filter */}
-            <div className="glass-panel p-6 rounded-premium border border-brand-primary/10 shadow-premium">
-              <h4 className="font-heading font-semibold text-base text-brand-dark mb-4 flex items-center gap-2">
-                <Tag className="w-4 h-4 text-brand-primary" /> Filter Tags
-              </h4>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => setActiveTag('')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold font-heading transition-all ${
-                    activeTag === '' 
-                      ? 'bg-brand-primary text-white' 
-                      : 'bg-brand-primary/5 text-brand-dark/70 hover:bg-brand-primary/10'
-                  }`}
-                >
+              <h2 className="mt-7 flex items-center gap-2 font-heading text-base font-bold text-brand-navy">
+                <Tag className="h-4 w-4 text-brand-primary" aria-hidden="true" /> Tags
+              </h2>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <FilterChip active={tag === ''} onClick={() => setTag('')}>
                   All Tags
-                </button>
-                {allTags.map(tag => (
-                  <button
-                    key={tag}
-                    onClick={() => setActiveTag(tag)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold font-heading transition-all ${
-                      activeTag === tag 
-                        ? 'bg-brand-primary text-white' 
-                        : 'bg-brand-primary/5 text-brand-dark/70 hover:bg-brand-primary/10'
-                    }`}
-                  >
-                    {tag}
-                  </button>
+                </FilterChip>
+                {tags.map((t) => (
+                  <FilterChip key={t} active={tag === t} onClick={() => setTag(t)}>
+                    {t}
+                  </FilterChip>
                 ))}
               </div>
             </div>
-          </div>
+          </aside>
         </div>
       </section>
     </div>
   );
-};
-
-export default Blogs;
+}

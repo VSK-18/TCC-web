@@ -20,12 +20,12 @@ export const defaultBlogs = [
         Odometry is the use of data from motion sensors to estimate change in position over time. In wheeled robots, rotary encoders measure wheel revolutions to calculate incremental distance travelled:
       </p>
       <div class="bg-brand-primary/5 p-6 rounded-2xl border border-brand-primary/10 my-6 font-mono text-sm">
-        $$\\Delta s = \\frac{2 \\pi r \\cdot \\Delta \\text{ticks}}{\\text{Encoder TPR}}$$
+        Δs = (2πr × Δticks) ÷ Encoder TPR
       </div>
       
       <h3 class="text-2xl font-bold text-brand-dark mt-8 mb-4">2. Dead Reckoning & Kinematics</h3>
       <p>
-        By integrating incremental displacement $(\\Delta x, \\Delta y, \\Delta \\theta)$ over thousands of clock cycles per second, the robot maintains a real-time coordinate state vector:
+        By integrating incremental displacement (Δx, Δy, Δθ) over thousands of clock cycles per second, the robot maintains a real-time coordinate state vector:
       </p>
       <pre class="bg-slate-900 text-slate-100 p-6 rounded-2xl my-6 overflow-x-auto text-sm"><code>// Position Update Loop (100 Hz)
 const double deltaLeft = (leftEncoder.getTicks() - prevLeft) * METERS_PER_TICK;
@@ -156,7 +156,7 @@ public class TargetDetectorPipeline extends OpenCvPipeline {
 
       <h3 class="text-2xl font-bold text-brand-dark mt-8 mb-4">AprilTag Fiducials for 3D Pose Estimation</h3>
       <p>
-        In addition to HSV color detection, AprilTags provide relative $X, Y, Z$ Cartesian distance as well as Pitch, Roll, and Yaw angles relative to the camera frame!
+        In addition to HSV color detection, AprilTags provide relative X, Y, Z Cartesian distance as well as Pitch, Roll, and Yaw angles relative to the camera frame!
       </p>
     `
   },
@@ -210,7 +210,7 @@ public class TargetDetectorPipeline extends OpenCvPipeline {
       
       <h3 class="text-2xl font-bold text-brand-dark mt-8 mb-4">Schematic Design & MOSFET Gate Drivers</h3>
       <p>
-        Using gate driver ICs (IR2104), we ensure fast switching transitions to minimize thermal dissipation $(I^2 R)$ across the power FETs.
+        Using gate driver ICs (IR2104), we ensure fast switching transitions to minimize thermal dissipation (I²R) across the power FETs.
       </p>
 
       <h3 class="text-2xl font-bold text-brand-dark mt-8 mb-4">PCB Thermal Vias & Copper Pours</h3>
