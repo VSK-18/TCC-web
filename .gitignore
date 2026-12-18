@@ -1,0 +1,17 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+*.log
+
+# Secrets and runtime uploads
+.env
+.env.*
+!.env.example
+server/uploads/
+
+# Local-only files (kept out of git on purpose)
+CLAUDE.md
+AGENTS.md
+.claude/
+MAKEOVER_PLAN.md
